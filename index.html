@@ -90,8 +90,8 @@ function resetMobileStick(){joy.x=joy.y=0;stickBasis=null;let knob=$('knob'),sti
 const touch=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function say(s){$('notice').textContent=s;$('notice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').classList.remove('show'),3000)}
-// Global camera framing: 35% steeper downward pitch, preserving look target and distance.
-const aerialFactor=1.35;
+// Global camera framing: +35% initial pitch, then +45% again; preserve focus and distance.
+const aerialFactor=1.35*1.45;
 function aerialPosition(pos,target){let dx=pos.x-target.x,dy=pos.y-target.y,dz=pos.z-target.z,flat=Math.hypot(dx,dz);if(flat<.001||dy<=0)return pos;let len=Math.hypot(flat,dy),pitch=Math.min(THREE.MathUtils.degToRad(78),Math.atan2(dy,flat)*aerialFactor),scale=Math.cos(pitch)*len/flat;pos.set(target.x+dx*scale,target.y+Math.sin(pitch)*len,target.z+dz*scale);return pos}
 function aerialSet(cam,x,y,z,tx,ty,tz){let target=new THREE.Vector3(tx,ty,tz);cam.position.copy(aerialPosition(new THREE.Vector3(x,y,z),target));cam.lookAt(target)}
 function hubCameraStart(p){let d=mobileInput()?9.2:11,h=mobileInput()?8.5:7.8;aerialSet(camera,p.x,p.y+h,p.z+d,p.x,1.35,p.z)}
@@ -792,7 +792,7 @@ function buildPizza(){
  let dough=group(sc,-4.85,1.31,-.25);pizzaDough(dough);let toppings=group(dough);
  return {scene:sc,cam,hero,oven,flames,slats,trays,dough,toppings,customer:null,order:null,selected:[],phase:'prep',elapsed:0,clock:90,prep:14,served:0,mistakes:0,index:0,ovenTime:0,feedback:0,time:0,belt:0,fx:[],done:false,reach:0,heroGoal:-5.75}
 }
-function pizzaCamera(){if(!pizza)return;let c=pizza.cam,a=innerWidth/innerHeight,w=Math.max(15.2,8.5*a),h=w/a;c.left=-w/2;c.right=w/2;c.top=h/2;c.bottom=-h/2;c.updateProjectionMatrix();c.updateMatrixWorld(true)}
+function pizzaCamera(){if(!pizza)return;let c=pizza.cam,a=innerWidth/innerHeight,compact=a>1.3&&innerHeight<500,w=Math.max(15.2,(compact?10:8.5)*a),h=w/a,shift=compact?.85:0;c.left=-w/2;c.right=w/2;c.top=h/2-shift;c.bottom=-h/2-shift;c.updateProjectionMatrix();c.updateMatrixWorld(true)}
 function pizzaNewOrder(){let f=pizza;if(!f||f.done)return;if(f.customer)f.scene.remove(f.customer.root);let ix=f.index++;f.order=pizzaRecipes[ix%pizzaRecipes.length];let d=makePerson(ix%3===0?'merchant':ix%3===1?'cap':'merchant');d.weapon.visible=false;d.root.position.set(5.7,0,-3.16);d.root.rotation.y=-Math.PI/2;f.scene.add(d.root);f.customer=d;f.customerName=pizzaClients[ix%pizzaClients.length];f.phase='prep';f.prep=14;f.selected=[];f.dough.visible=true;f.dough.position.set(-4.85,1.31,-.25);f.toppings.clear();f.reach=0;f.result=null;pizzaHUD(true);sfx('dialogue')}
 function enterPizza(){if(!tournamentUnlocked()){say('Escape da pedra de lava a cavalo para abrir a pizzaria.');return}if(pizza||archery||fight||race||chase||castle||iceRealm||treeRealm)return;save(true);pizza=buildPizza();document.body.classList.add('pizza-mode');$('pizzaHud').hidden=false;$('pizzaPause').onclick=pause;$('pizzaBake').onclick=pizzaBake;$('pizzaClear').onclick=pizzaClear;for(let ing of pizzaIngredients)$('pizza-'+ing.id).onclick=()=>pizzaPick(ing.id);$('prompt').style.display='none';resetMobileStick();pizzaCamera();pizzaNewOrder()}
 function leavePizza(){if(!pizza)return;pizza=null;document.body.classList.remove('pizza-mode');$('pizzaHud').hidden=true;resetMobileStick();angle=0;let p=player.root.position;hubCameraStart(p);hud();drawMap();save(true)}
