@@ -88,21 +88,22 @@ function mobileInput(){return touch||matchMedia('(max-width:760px)').matches}
 function moveBasis(){if(!camera)return angle;let v=camera.getWorldDirection(new THREE.Vector3());return Math.hypot(v.x,v.z)>.001?Math.atan2(-v.x,-v.z):angle}
 function screenMove(x,y){let a=moveBasis(),v=camera.getWorldDirection(new THREE.Vector3()),len=Math.hypot(x,y);if(len<.001)return {x:0,z:0};let sy=y/Math.max(.35,Math.abs(v.y)),k=len/Math.hypot(x,sy);return {x:(x*Math.cos(a)+sy*Math.sin(a))*k,z:(-x*Math.sin(a)+sy*Math.cos(a))*k}}
 function isFreeRoam(){return !chase&&!race&&!fight&&!archery&&!pizza&&!treeRealm}
-function followRoamCamera(desired,focus,dt,rate){let d=aerialPosition(desired,focus);camera.position.lerp(d,1-Math.exp(-dt*rate));if(stickPointer!==null){camera.position.x=d.x;camera.position.z=d.z}camera.lookAt(focus)}
+function roamLookAhead(focus,camPos){let mode=mobileCameraMode();if(mode==='desktop')return focus;let dx=focus.x-camPos.x,dz=focus.z-camPos.z,flat=Math.hypot(dx,dz);if(flat<.001)return focus;let ahead=mode==='portrait'?3.8:2.5;return focus.clone().add(new THREE.Vector3(dx/flat*ahead,0,dz/flat*ahead))}
+function followRoamCamera(desired,focus,dt,rate){let d=aerialPosition(desired,focus);camera.position.lerp(d,1-Math.exp(-dt*rate));if(stickPointer!==null){camera.position.x=d.x;camera.position.z=d.z}camera.lookAt(roamLookAhead(focus,camera.position))}
 function followHeroHeading(dt){if(!mobileInput()||!player||!active||paused||chase)return;manualCameraHold=Math.max(0,manualCameraHold-dt);if(stickPointer!==null||manualCameraHold>0)return;let target=player.root.rotation.y+Math.PI,delta=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));angle+=delta*(1-Math.exp(-dt*1.6))}
 function resetMobileStick(){joy.x=joy.y=0;let id=stickPointer;stickPointer=null;let knob=$('knob'),stick=$('stick');if(knob)knob.style.transform='translate(0,0)';if(stick){stick.classList.remove('engaged');if(id!==null&&stick.hasPointerCapture?.(id))stick.releasePointerCapture(id)}}
 const touch=matchMedia('(pointer:coarse)').matches||matchMedia('(any-pointer:coarse)').matches;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function say(s){$('notice').textContent=s;$('notice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').classList.remove('show'),3000)}
-// Responsive view: original desktop framing, phone landscape 20% closer, portrait 25% wider.
+// Responsive view: desktop unchanged; landscape another 15% closer; portrait wide and forward-looking.
 const aerialFactor=1.35*1.45, aerialDistance=1.35;
 function mobileCameraMode(){return !mobileInput()?'desktop':innerHeight>innerWidth?'portrait':'landscape'}
-function viewDistance(){let mode=mobileCameraMode();return aerialDistance*(mode==='landscape'?.8:mode==='portrait'?1.25:1)}
-function viewPitch(){return aerialFactor*(mobileCameraMode()==='portrait'?1.12:1)}
-function aerialPosition(pos,target){let dx=pos.x-target.x,dy=pos.y-target.y,dz=pos.z-target.z,flat=Math.hypot(dx,dz);if(flat<.001||dy<=0)return pos.sub(target).multiplyScalar(viewDistance()).add(target);let len=Math.hypot(flat,dy)*viewDistance(),pitch=Math.min(THREE.MathUtils.degToRad(78),Math.atan2(dy,flat)*viewPitch()),scale=Math.cos(pitch)*len/flat;pos.set(target.x+dx*scale,target.y+Math.sin(pitch)*len,target.z+dz*scale);return pos}
-function aerialSet(cam,x,y,z,tx,ty,tz){let target=new THREE.Vector3(tx,ty,tz);cam.position.copy(aerialPosition(new THREE.Vector3(x,y,z),target));cam.lookAt(target)}
-function fixedAerialView(cam,x,y,z,tx,ty,tz){let mode=mobileCameraMode();if(cam.userData.aerialMode!==mode){aerialSet(cam,x,y,z,tx,ty,tz);cam.userData.aerialMode=mode}}
-function hubCameraStart(p){let d=mobileInput()?9.2:11,h=mobileInput()?8.5:7.8;aerialSet(camera,p.x,p.y+h,p.z+d,p.x,1.35,p.z)}
+function viewDistance(){let mode=mobileCameraMode();return aerialDistance*(mode==='landscape'?.8*.85:mode==='portrait'?1.25:1)}
+function viewPitch(fixed=false){let mode=mobileCameraMode();if(fixed)return aerialFactor*(mode==='portrait'?1.12:1);return aerialFactor*(mode==='portrait'?.75:mode==='landscape'?.70:1)}
+function aerialPosition(pos,target,fixed=false){let dx=pos.x-target.x,dy=pos.y-target.y,dz=pos.z-target.z,flat=Math.hypot(dx,dz);if(flat<.001||dy<=0)return pos.sub(target).multiplyScalar(viewDistance()).add(target);let len=Math.hypot(flat,dy)*viewDistance(),pitch=Math.min(THREE.MathUtils.degToRad(!fixed&&mobileCameraMode()!=='desktop'?62:78),Math.atan2(dy,flat)*viewPitch(fixed)),scale=Math.cos(pitch)*len/flat;pos.set(target.x+dx*scale,target.y+Math.sin(pitch)*len,target.z+dz*scale);return pos}
+function aerialSet(cam,x,y,z,tx,ty,tz,fixed=false){let target=new THREE.Vector3(tx,ty,tz);cam.position.copy(aerialPosition(new THREE.Vector3(x,y,z),target,fixed));cam.lookAt(target)}
+function fixedAerialView(cam,x,y,z,tx,ty,tz){let mode=mobileCameraMode();if(cam.userData.aerialMode!==mode){aerialSet(cam,x,y,z,tx,ty,tz,true);cam.userData.aerialMode=mode}}
+function hubCameraStart(p){let d=mobileInput()?9.2:11,h=mobileInput()?8.5:7.8;aerialSet(camera,p.x,p.y+h,p.z+d,p.x,1.35,p.z);camera.lookAt(roamLookAhead(new THREE.Vector3(p.x,1.35,p.z),camera.position))}
 function save(silent=false){try{if(player&&!chase&&!treeRealm&&!race&&!fight&&!archery&&!pizza){if(iceRealm){state.ice.x=player.root.position.x;state.ice.z=player.root.position.z}else if(castle){state.castle.x=state.castle.checkpoint?player.root.position.x:0;state.castle.z=state.castle.checkpoint?player.root.position.z:20}else{state.x=player.root.position.x;state.z=player.root.position.z}}localStorage.setItem(saveKey,JSON.stringify(state));if(!silent)say('Progresso salvo neste navegador.');return true}catch(e){if(!silent)say('Não foi possível salvar neste navegador.');return false}}
 function hud(){const {hp,maxHp,st,xp,level,gold,potions,quest,kills}=state;
 $('level').textContent='Nv. '+level;$('hpFill').style.width=clamp(hp/maxHp*100,0,100)+'%';$('hpText').textContent=Math.ceil(hp)+' / '+maxHp+' VIDA';$('stFill').style.width=st+'%';$('stText').textContent=Math.floor(st)+' / 100 ENERGIA';$('xpFill').style.width=clamp(xp/(100*level)*100,0,100)+'%';$('xpText').textContent=xp+' / '+100*level+' XP';$('gold').textContent=gold;$('potionQty').textContent=potions;$('potionSlot').disabled=potions===0;
@@ -460,7 +461,7 @@ function tickTree(dt){
   if(!b.dead){let ep=b.root.position,d=dist(p,ep);b.cd-=dt;b.root.rotation.y=Math.atan2(p.x-ep.x,p.z-ep.z);if(b.wind>0){b.wind-=dt;b.arms.forEach(a=>a.rotation.x=-2.1);if(b.wind<=0){if(d<4.3&&jumpY<.55)damagePlayer(28);b.arms.forEach(a=>a.rotation.x=0);if(c.ring){c.scene.remove(c.ring);c.ring=null}}}else if(d>2.9){ep.x+=(p.x-ep.x)/d*dt*2.1;ep.z+=(p.z-ep.z)/d*dt*2.1;b.arms.forEach((a,i)=>a.rotation.x=Math.sin(c.time*6+i*Math.PI)*.35)}else if(b.cd<=0){b.cd=2.8;b.wind=.85;c.ring=new THREE.Mesh(new THREE.RingGeometry(3.9,4.3,32),new THREE.MeshBasicMaterial({color:0xff593b,side:THREE.DoubleSide}));c.ring.rotation.x=-Math.PI/2;c.ring.position.set(ep.x,TREE_TOP+.1,ep.z);c.scene.add(c.ring);sfx('boss');say('Ataque do rei! Pule ou desvie.')}}}
  treeHUD();mapTimer+=dt;if(mapTimer>.2){mapTimer=0;hud()}
 }
-function treeCamera(dt){let c=treeRealm,p=player.root.position,arena=c.mode==='arena',target=new THREE.Vector3(p.x*.82,p.y+(arena?9.6:4.8),p.z+(arena?9.8:13));let focus=new THREE.Vector3(p.x*.82,p.y+(arena?.9:2.1),arena?p.z:0);camera.position.lerp(aerialPosition(target,focus),1-Math.exp(-dt*5));camera.lookAt(focus)}
+function treeCamera(dt){let c=treeRealm,p=player.root.position,arena=c.mode==='arena',target=new THREE.Vector3(p.x*.82,p.y+(arena?9.6:4.8),p.z+(arena?9.8:13));let focus=new THREE.Vector3(p.x*.82,p.y+(arena?.9:2.1),arena?p.z:0);camera.position.lerp(aerialPosition(target,focus,!arena),1-Math.exp(-dt*5));camera.lookAt(arena?roamLookAhead(focus,camera.position):focus)}
 
 // Torneio do Vale — atividade de corrida original.
 const raceWeapons=[
@@ -632,7 +633,7 @@ function fightStage(){
  batchStatic(sc);
  let hero=makePerson('brom');hero.weapon.visible=false;hero.root.scale.setScalar(1.03);sc.add(hero.root);let foe=buildKael();sc.add(foe.root);
  let mk=(model,id)=>({...model,id,x:id?3.5:-3.5,y:0,vy:0,hp:100,energy:40,face:id?-1:1,guard:false,attack:null,hurt:0,cd:0,wins:0,step:0,move:0});
- let cam=new THREE.OrthographicCamera(-9.7,9.7,5.5,-5.5,.1,80);aerialSet(cam,0,4.2,15,0,2,0);
+ let cam=new THREE.OrthographicCamera(-9.7,9.7,5.5,-5.5,.1,80);aerialSet(cam,0,4.2,15,0,2,0,true);
  return {scene:sc,camera:cam,a:mk(hero,0),b:mk(foe,1),round:1,clock:45,count:3,phase:'intro',time:0,fx:[],message:'RONDA 1',done:false,upHeld:false}
 }
 function fightRound(reset=false){let f=fight;if(!f)return;for(let c of [f.a,f.b]){c.x=c.id?3.5:-3.5;c.y=c.vy=0;c.hp=100;c.energy=40;c.face=c.id?-1:1;c.attack=null;c.hurt=0;c.guard=false;c.cd=0;c.move=0;c.root.position.set(c.x,.13,0);c.root.rotation.y=c.face*Math.PI/2}
@@ -729,7 +730,7 @@ function buildArchery(){
  let targets=[-4,0,4].map((x,i)=>{let root=group(sc,x,2.6,-19);let support=group(root,0,-1.4,0);box(support,0x714d2b,0,.1,-.10,.19,2.5,.23);box(support,0x9a7146,0,-.8,0,1.05,.17,.70);for(let k of [-1,1]){let w=cyl(support,0x49382a,k*.42,-.9,0,.18,.15,.18);w.rotation.z=Math.PI/2}let disc=group(root);archeryDisc(disc,1.0);let flash=shape(root,'torus',0xffe285,0,0,.25,1.20,1.20,1.20);flash.visible=false;return {root,x,i,flash,hit:0,disc}});
  let hero=makePerson('brom');hero.weapon.visible=false;hero.root.position.set(-2.7,0,2.4);hero.root.rotation.y=Math.PI;hero.root.scale.setScalar(.92);sc.add(hero.root);hero.arms[0].rotation.x=-1.25;hero.arms[1].rotation.x=-1.10;
  let bow=makeCastBow();sc.add(bow);bow.position.set(-2.15,1.45,1.77);bow.rotation.y=Math.PI/2;
- let cam=new THREE.OrthographicCamera(-6.8,6.8,4,-4,.1,100);aerialSet(cam,0,4.2,8,0,2.5,-19);
+ let cam=new THREE.OrthographicCamera(-6.8,6.8,4,-4,.1,100);aerialSet(cam,0,4.2,8,0,2.5,-19,true);
  return {scene:sc,cam,hero,bow,targets,shots:[],aimX:0,aimY:0,time:0,clock:45,ammo:12,score:0,cooldown:0,feedback:0,done:false}
 }
 function archeryCamera(){if(!archery)return;let c=archery.cam,a=innerWidth/innerHeight,w=Math.max(13.5,6.8*a)*viewDistance(),h=w/a;fixedAerialView(c,0,4.2,8,0,2.5,-19);c.left=-w/2;c.right=w/2;c.top=h/2;c.bottom=-h/2;c.updateProjectionMatrix();c.updateMatrixWorld(true)}
@@ -800,7 +801,7 @@ function buildPizza(){
  let glow=new THREE.PointLight(0xff852f,5,5,2);glow.position.set(4.9,1.75,-.25);sc.add(glow);
  // Hero is the cook; each new order receives a fresh customer.
  let hero=makePerson('brom');hero.weapon.visible=false;hero.root.position.set(-5.75,.04,1.35);hero.root.rotation.y=0;sc.add(hero.root);box(hero.body,0xe9d8bd,0,1.06,.49,.70,.73,.08);cyl(hero.head,0xf2e3c7,0,.56,0,.47,.25,.47);for(let i=0;i<5;i++)ball(hero.head,0xfff3df,Math.cos(i*1.26)*.23,.74,Math.sin(i*1.26)*.23,.28,.24,.27);
- let cam=new THREE.OrthographicCamera(-8,8,4,-4,.1,100);aerialSet(cam,0,10.2,15,0,1.1,-.25);
+ let cam=new THREE.OrthographicCamera(-8,8,4,-4,.1,100);aerialSet(cam,0,10.2,15,0,1.1,-.25,true);
  let dough=group(sc,-4.85,1.31,-.25);pizzaDough(dough);let toppings=group(dough);
  return {scene:sc,cam,hero,oven,flames,slats,trays,dough,toppings,customer:null,order:null,selected:[],phase:'prep',elapsed:0,clock:90,prep:14,served:0,mistakes:0,index:0,ovenTime:0,feedback:0,time:0,belt:0,fx:[],done:false,reach:0,heroGoal:-5.75}
 }
