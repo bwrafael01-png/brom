@@ -479,7 +479,7 @@ function raceRibbon(sc,path,width,y,color){
  let n=200,pos=[],ix=[];for(let j=0;j<=n;j++){let u=j/n,p=path.getPointAt(u),t=path.getTangentAt(u),nx=t.z,nz=-t.x;for(let s of [-1,1])pos.push(p.x+s*nx*width/2,y,p.z+s*nz*width/2);if(j<n){let k=2*j;ix.push(k,k+1,k+2,k+1,k+3,k+2)}}
  let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(ix);geo.computeVertexNormals();let m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:1,side:THREE.DoubleSide}));m.receiveShadow=true;sc.add(m)
 }
-function racePoint(c,s,l=0){let u=((s%c.len+c.len)%c.len)/c.len,p=c.path.getPointAt(u),t=c.path.getTangentAt(u);return {x:p.x+t.z*l,z:p.z-t.x*l,angle:Math.atan2(t.x,t.z),tx:t.x,tz:t.z}}
+function racePoint(c,s,l=0){let u=((s%c.len+c.len)%c.len)/c.len,p=c.path.getPointAt(u),t=c.path.getTangentAt(u);return {x:p.x-t.z*l,z:p.z+t.x*l,angle:Math.atan2(t.x,t.z),tx:t.x,tz:t.z}}
 function placeRace(c,obj,s,l,y=0){let p=racePoint(c,s,l);obj.position.set(p.x,y,p.z);obj.rotation.y=p.angle;return p}
 function buildRace(){
  let sc=new THREE.Scene();sc.background=new THREE.Color(0xb1d7d4);sc.fog=new THREE.FogExp2(0xc1d6cb,.009);sc.add(new THREE.HemisphereLight(0xe0f5ff,0x655538,2.1));let sun=new THREE.DirectionalLight(0xffe2ac,2.7);sun.position.set(-30,60,35);sc.add(sun);
